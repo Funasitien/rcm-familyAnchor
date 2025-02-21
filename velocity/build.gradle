@@ -1,0 +1,27 @@
+compileJava {
+    options.encoding = "UTF-8"
+    options.compilerArgs << '-parameters'
+}
+
+dependencies {
+    compileOnly "com.velocitypowered:velocity-api:3.3.0-SNAPSHOT"
+    implementation "org.incendo:cloud-velocity:2.0.0-beta.10"
+
+    implementation project(path: ':common', configuration: "shadow")
+}
+
+processResources {
+    filesMatching("velocity-plugin.json") {
+        expand props
+    }
+}
+
+shadowJar {
+    archiveBaseName.set("rustyconnector-velocity")
+    archiveClassifier.set('')
+    mergeServiceFiles()
+
+    relocate "org.incendo", "group.aelysium.rustyconnector.modules.family_anchor.shaded.org.incendo"
+}
+
+jar.finalizedBy(shadowJar)

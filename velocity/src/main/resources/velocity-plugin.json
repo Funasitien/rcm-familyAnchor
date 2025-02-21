@@ -1,0 +1,12 @@
+{
+  "id":"rcm-familyanchor",
+  "name":"RCMFamilyAnchor",
+  "version":"${version}",
+  "description":"Provides player-facing command interfacing for RustyConnector Families.",
+  "authors":["Juice"],
+  "main":"group.aelysium.rustyconnector.modules.family_anchor",
+  "url": "https://aelysium.group/",
+  "depend": [
+    "rustyconnector-velocity"
+  ]
+}
