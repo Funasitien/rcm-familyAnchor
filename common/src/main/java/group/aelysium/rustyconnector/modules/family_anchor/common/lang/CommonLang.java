@@ -3,6 +3,7 @@ package group.aelysium.rustyconnector.modules.family_anchor.common.lang;
 import group.aelysium.rustyconnector.RC;
 import group.aelysium.rustyconnector.common.errors.Error;
 import group.aelysium.rustyconnector.common.lang.Lang;
+import group.aelysium.rustyconnector.common.magic_link.packet.Packet;
 import group.aelysium.rustyconnector.modules.family_anchor.common.AnchorRegistry;
 import group.aelysium.rustyconnector.proxy.util.Version;
 import group.aelysium.rustyconnector.shaded.group.aelysium.ara.Flux;
