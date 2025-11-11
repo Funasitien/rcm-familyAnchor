@@ -6,7 +6,6 @@ import group.aelysium.rustyconnector.modules.family_anchor.common.command.Client
 import group.aelysium.rustyconnector.proxy.family.Family;
 import group.aelysium.rustyconnector.proxy.family.Server;
 import group.aelysium.rustyconnector.proxy.player.Player;
-import group.aelysium.rustyconnector.shaded.group.aelysium.ara.Particle;
 import org.incendo.cloud.annotations.Command;
 import org.incendo.cloud.annotations.Permission;
 
@@ -21,21 +20,8 @@ import static net.kyori.adventure.text.format.NamedTextColor.DARK_BLUE;
 public final class CommandRusty {
     @Command("send <playerTarget> <target>")
     public void qxeafgbinengqytu(Client.Console<?> client, String playerTarget, String target) {
-        Player player = null;
-        try {
-            try {
-                player = RC.P.Player(UUID.fromString(playerTarget)).orElseThrow();
-            } catch (Exception ignore) {}
-            player = RC.P.Player(playerTarget).orElseThrow();
-        } catch (Exception ignore) {}
-        if (player == null) {
-            client.send(text("No player "+playerTarget+" could be found.", DARK_BLUE));
-            return;
-        }
-        if (!player.online()) {
-            client.send(text(player.username()+" isn't online.", DARK_BLUE));
-            return;
-        }
+        Player player = findPlayer(client, playerTarget);
+        if (player == null) return;
 
         boolean isServer = RC.P.Server(target).isPresent();
         boolean isFamily = RC.P.Family(target).isPresent();
@@ -68,21 +54,8 @@ public final class CommandRusty {
 
     @Command("send <playerTarget> <target> family")
     public void mgwsedhgsmudghug(Client.Console<?> client, String playerTarget, String target) {
-        Player player = null;
-        try {
-            try {
-                player = RC.P.Player(UUID.fromString(playerTarget)).orElseThrow();
-            } catch (Exception ignore) {}
-            player = RC.P.Player(playerTarget).orElseThrow();
-        } catch (Exception ignore) {}
-        if (player == null) {
-            client.send(text("No player "+playerTarget+" could be found.", DARK_BLUE));
-            return;
-        }
-        if (!player.online()) {
-            client.send(text(player.username()+" isn't online.", DARK_BLUE));
-            return;
-        }
+        Player player = findPlayer(client, playerTarget);
+        if (player == null) return;
 
         Player.Connectable connectable = RC.P.Family(target).orElseThrow();
 
@@ -99,21 +72,8 @@ public final class CommandRusty {
     }
     @Command("send <playerTarget> <target> server")
     public void zmasuiymddiumgsa(Client.Console<?> client, String playerTarget, String target) {
-        Player player = null;
-        try {
-            try {
-                player = RC.P.Player(UUID.fromString(playerTarget)).orElseThrow();
-            } catch (Exception ignore) {}
-            player = RC.P.Player(playerTarget).orElseThrow();
-        } catch (Exception ignore) {}
-        if (player == null) {
-            client.send(text("No player "+playerTarget+" could be found.", DARK_BLUE));
-            return;
-        }
-        if (!player.online()) {
-            client.send(text(player.username()+" isn't online.", DARK_BLUE));
-            return;
-        }
+        Player player = findPlayer(client, playerTarget);
+        if (player == null) return;
 
         Player.Connectable connectable =  RC.P.Server(target).orElseThrow();
 
@@ -170,12 +130,34 @@ public final class CommandRusty {
     public void mfndwqqzwodmesyn(Client.Console<?> client, String id) {
         try {
             client.send(RC.Lang("rustyconnector-waiting").generate());
-            Particle.Flux<? extends Family> flux = RC.P.Families().find(id)
-                    .orElseThrow(()->new NoSuchElementException("So family with the id ["+id+"] exists."));
-            flux.reignite().get(1, TimeUnit.MINUTES);
+
+            // Retrieve the module flux for the specified family ID
+            RC.ModuleFlux(id).rebuild();
+
             client.send(RC.Lang("rustyconnector-finished").generate());
         } catch (Exception e) {
             RC.Error(Error.from(e).urgent(true));
         }
+    }
+
+
+
+    private Player findPlayer(Client.Console<?> client, String playerTarget) {
+        Player player = null;
+        try {
+            player = RC.P.PlayerFromID(playerTarget).orElse(null);
+        } catch (Exception ignored) {}
+        if (player == null) player = RC.P.PlayerFromUsername(playerTarget).orElse(null);
+
+        if (player == null) {
+            client.send(text("No player " + playerTarget + " could be found.", DARK_BLUE));
+            return null;
+        }
+        if (!player.online()) {
+            client.send(text(player.username() + " isn't online.", DARK_BLUE));
+            return null;
+        }
+
+        return player;
     }
 }
