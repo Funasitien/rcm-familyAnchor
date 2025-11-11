@@ -2,15 +2,10 @@ package group.aelysium.rustyconnector.modules.family_anchor.common.lang;
 
 import group.aelysium.rustyconnector.RC;
 import group.aelysium.rustyconnector.common.errors.Error;
-import group.aelysium.rustyconnector.common.errors.ErrorRegistry;
-import group.aelysium.rustyconnector.common.events.EventManager;
 import group.aelysium.rustyconnector.common.lang.Lang;
-import group.aelysium.rustyconnector.common.lang.LangLibrary;
-import group.aelysium.rustyconnector.common.magic_link.MagicLinkCore;
-import group.aelysium.rustyconnector.common.magic_link.packet.Packet;
-import group.aelysium.rustyconnector.common.modules.ModuleParticle;
+import group.aelysium.rustyconnector.modules.family_anchor.common.AnchorRegistry;
 import group.aelysium.rustyconnector.proxy.util.Version;
-import group.aelysium.rustyconnector.shaded.group.aelysium.ara.Particle;
+import group.aelysium.rustyconnector.shaded.group.aelysium.ara.Flux;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import org.jetbrains.annotations.NotNull;
@@ -369,15 +364,15 @@ public class CommonLang {
     }
 
     @Lang("rustyconnector-details")
-    public static Component details(String name, String description, Optional<ModuleParticle> plugin) {
-        if(name == null) throw new IllegalArgumentException("`rustyconnector-details` requires that `name` and `description` are not null.");
-        if(description == null) throw new IllegalArgumentException("`rustyconnector-details` requires that `name` and `description` are not null.");
+    public static Component details(String name, String description, Optional<Flux<AnchorRegistry.Anchor>> plugin) {
+        if (name == null || description == null)
+            throw new IllegalArgumentException("`rustyconnector-details` requires `name` and `description` to be non-null.");
 
         Component details = null;
         try {
-             details = plugin.orElseThrow().details();
-        } catch(Exception ignore) {}
-        
+            details = plugin.orElseThrow().get().details();
+        } catch (Exception ignore) {}
+
         return join(
                 newlines(),
                 space(),
@@ -386,13 +381,11 @@ public class CommonLang {
                 text(description, GRAY),
                 space(),
                 (
-                    plugin.isEmpty() ?
-                        text("⬤", RED).append(text(" Stopped", GRAY))
-                    :
-                    details == null ?
-                        text("There are no other details to show.", GRAY)
-                    :
-                        join(
+                        plugin.isEmpty()
+                                ? text("⬤", RED).append(text(" Stopped", GRAY))
+                                : details == null
+                                ? text("There are no other details to show.", GRAY)
+                                : join(
                                 newlines(),
                                 text("Details:", DARK_GRAY),
                                 details

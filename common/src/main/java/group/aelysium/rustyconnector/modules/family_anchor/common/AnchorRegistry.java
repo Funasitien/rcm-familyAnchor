@@ -1,96 +1,134 @@
 package group.aelysium.rustyconnector.modules.family_anchor.common;
 
 import group.aelysium.rustyconnector.RC;
-import group.aelysium.rustyconnector.common.modules.ModuleParticle;
-import group.aelysium.rustyconnector.common.modules.ModuleTinder;
+import group.aelysium.rustyconnector.common.errors.Error;
+import group.aelysium.rustyconnector.common.modules.ExternalModuleBuilder;
+import group.aelysium.rustyconnector.common.modules.Module;
+import group.aelysium.rustyconnector.common.modules.ModuleCollection;
+import group.aelysium.rustyconnector.common.modules.ModuleHolder;
+import group.aelysium.rustyconnector.proxy.ProxyKernel;
 import group.aelysium.rustyconnector.proxy.family.Family;
 import group.aelysium.rustyconnector.proxy.player.Player;
+import group.aelysium.rustyconnector.shaded.group.aelysium.ara.Flux;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class AnchorRegistry implements ModuleParticle {
-    private final Map<String, Config> anchors = new ConcurrentHashMap<>();
+import static net.kyori.adventure.text.Component.join;
 
-    protected AnchorRegistry(@NotNull List<Config> anchors) {
-        // If people make overlapping aliases they can go fuck themselves
-        anchors.forEach(a -> this.anchors.put(a.alias.toLowerCase(), a));
-    }
+public class AnchorRegistry implements Module, ModuleHolder<AnchorRegistry.Anchor> {
+    private final ModuleCollection<Anchor> anchors = new ModuleCollection<>();
 
-    /**
-     * @return A collection containing all the currently active anchors.
-     */
-    public Collection<Config> anchors() {
-        return this.anchors.values();
-    }
-
-    /**
-     * Searches the anchor registry for the specific alias.
-     * @param alias The alias to search for. Case-insensitive.
-     * @return An Optional containing the anchor, if it exists. Otherwise, it's empty.
-     */
-    public Optional<Config> fetch(@NotNull String alias) {
-        return Optional.ofNullable(this.anchors.get(alias.toLowerCase()));
-    }
-
-    /**
-     * Registers a new anchor to the registry.
-     * @param alias The alias to register.
-     * @param config The anchor to register with the alias.
-     */
-    public void register(@NotNull String alias, @NotNull Config config) {
-        this.anchors.put(alias.toLowerCase(), config);
-    }
-
-    /**
-     * Removes an anchor from the registry.
-     * @param alias The alias of the anchor to remove.
-     */
     public void unregister(@NotNull String alias) {
-        this.anchors.remove(alias);
+        this.anchors.unregisterModule(alias.toLowerCase());
+    }
+
+    public void register(@NotNull Module.Builder<Anchor> builder) throws Exception {
+        this.anchors.registerModule(builder.name.toLowerCase(), builder);
+    }
+
+    public @Nullable Flux<Anchor> fetch(@NotNull String alias) {
+        return this.anchors.fetchModule(alias.toLowerCase());
+    }
+
+    public @NotNull Map<String, Flux<Anchor>> anchors() {
+        return Map.copyOf(this.anchors.modules());
     }
 
     @Override
-    public @Nullable Component details() {
-        return null;
+    public Map<String, Flux<Anchor>> modules() {
+        return Collections.unmodifiableMap(this.anchors.modules());
     }
 
     @Override
     public void close() throws Exception {
-        this.anchors.clear();
+        this.anchors.close();
     }
 
-    public static class Tinder extends ModuleTinder<AnchorRegistry> {
-        private final List<Config> anchors;
+    @Override
+    public @Nullable Component details() {
+        return join(
+                JoinConfiguration.newlines(),
+                RC.Lang("rustyconnector-keyValue").generate("Available Anchors", String.join(", ", this.anchors.modules().keySet()))
+        );
+    }
 
-        public Tinder(@NotNull List<Config> anchors) {
-            super(
-                    "AnchorRegistry",
-                    "Provides player facing commands for accessing Families."
-            );
-            this.anchors = anchors;
+    // ============================================================
+    // BUILDER
+    // ============================================================
+
+    public static class Builder extends ExternalModuleBuilder<AnchorRegistry> {
+        private final List<Anchor.Config> configs;
+
+        public Builder(@NotNull List<Anchor.Config> configs) {
+            this.configs = configs;
+        }
+
+        @Override
+        public void bind(@NotNull ProxyKernel kernel, @NotNull AnchorRegistry instance) {
+            // optional: bind events or other modules if needed
         }
 
         @NotNull
         @Override
-        public AnchorRegistry ignite() throws Exception {
-            return new AnchorRegistry(this.anchors);
+        public AnchorRegistry onStart(@NotNull Context context) throws Exception {
+            AnchorRegistry registry = new AnchorRegistry();
+
+            for (Anchor.Config config : this.configs) {
+                registry.register(new Module.Builder<>(config.alias().toLowerCase(), "Anchor for family " + config.family()) {
+                    @Override
+                    public Anchor get() {
+                        try {
+                            return new Anchor(config);
+                        } catch (Exception e) {
+                            RC.Error(Error.from(e).whileAttempting("To generate the anchor " + config.alias()));
+                        }
+                        return null;
+                    }
+                });
+            }
+
+            return registry;
         }
     }
 
-    public record Config (
-            @NotNull String family,
-            @NotNull String alias,
-            @Nullable Player.Connection.Power power
-    ) {
-        public @NotNull Optional<Flux<? extends Family>> resolveFamily() {
-            return RC.P.Families().find(this.family);
+    // ============================================================
+    // ANCHOR MODULE
+    // ============================================================
+
+    public static class Anchor implements Module {
+        private final Config config;
+
+        public Anchor(@NotNull Config config) {
+            this.config = config;
         }
+
+        public @NotNull Config config() {
+            return this.config;
+        }
+
+        public @NotNull Optional<Flux<? extends Family>> resolveFamily() {
+            return Optional.ofNullable(RC.P.Families().find(this.config.family()));
+        }
+
+        @Override
+        public @Nullable Component details() {
+            return Component.text("Family: " + this.config.family() + ", Alias: " + this.config.alias());
+        }
+
+        @Override
+        public void close() throws Exception {
+            // clean up anything if necessary
+        }
+
+        public record Config(
+                @NotNull String family,
+                @NotNull String alias,
+                @Nullable Player.Connection.Power power
+        ) {}
     }
 }
